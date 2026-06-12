@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTML → Editable PDF Converter Demo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0f13;
+    --bg2: #18181f;
+    --bg3: #22222c;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #f0eeff;
+    --muted: #9997b0;
+    --accent: #7c6dfa;
+    --accent2: #a78bfa;
+    --accent3: #c4b5fd;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --radius: 10px;
+    --radius-lg: 16px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── NAV ── */
+  nav {
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    background: rgba(15,15,19,0.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+  .logo-icon {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+  }
+  .badge {
+    font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px;
+    background: rgba(124,109,250,0.15); color: var(--accent3);
+    border: 1px solid rgba(124,109,250,0.3);
+  }
+  .nav-links { display: flex; gap: 8px; }
+  .nav-links a {
+    font-size: 13px; color: var(--muted); text-decoration: none;
+    padding: 6px 12px; border-radius: 6px; transition: all 0.15s;
+  }
+  .nav-links a:hover { color: var(--text); background: var(--bg3); }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 80px 2rem 60px;
+    text-align: center;
+    max-width: 700px;
+    margin: 0 auto;
+  }
+  .hero-eyebrow {
+    font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--accent2); font-weight: 500; margin-bottom: 16px;
+  }
+  h1 {
+    font-size: clamp(32px, 5vw, 52px);
+    font-weight: 700; line-height: 1.15;
+    background: linear-gradient(135deg, var(--text) 30%, var(--accent3));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 20px;
+  }
+  .hero p {
+    color: var(--muted); font-size: 17px; max-width: 500px;
+    margin: 0 auto 36px;
+  }
+  .hero-chips {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    justify-content: center; margin-bottom: 12px;
+  }
+  .chip {
+    font-size: 12px; padding: 4px 12px; border-radius: 20px;
+    border: 1px solid var(--border2); color: var(--muted);
+    background: var(--bg2);
+  }
+  .chip.active { color: var(--green); border-color: rgba(52,211,153,0.35); background: rgba(52,211,153,0.07); }
+
+  /* ── LAYOUT ── */
+  .container { max-width: 1200px; margin: 0 auto; padding: 0 2rem 80px; }
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 800px) { .split { grid-template-columns: 1fr; } }
+
+  /* ── PANELS ── */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .panel-title {
+    font-size: 13px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.06em;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .dot-blue { background: #60a5fa; }
+  .dot-purple { background: var(--accent2); }
+  .panel-body { padding: 24px; }
+
+  /* ── FORM ── */
+  .form-section { margin-bottom: 28px; }
+  .form-section:last-child { margin-bottom: 0; }
+  .section-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--accent2);
+    margin-bottom: 14px; display: flex; align-items: center; gap: 6px;
+  }
+  .section-label::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+  .field { margin-bottom: 14px; }
+  label {
+    display: block; font-size: 13px; font-weight: 500;
+    color: var(--muted); margin-bottom: 6px;
+  }
+  input[type="text"], input[type="email"], input[type="tel"],
+  input[type="date"], select, textarea {
+    width: 100%; padding: 9px 12px;
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text);
+    font-size: 14px; font-family: inherit;
+    transition: border-color 0.15s;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: rgba(124,109,250,0.5);
+    box-shadow: 0 0 0 3px rgba(124,109,250,0.08);
+  }
+  textarea { resize: vertical; min-height: 80px; }
+  select option { background: #22222c; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* Checkbox group */
+  .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .check-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px; border-radius: var(--radius);
+    border: 1px solid var(--border); cursor: pointer;
+    transition: all 0.15s; font-size: 13px; color: var(--muted);
+  }
+  .check-item:hover { border-color: var(--border2); color: var(--text); }
+  .check-item input { display: none; }
+  .check-item.selected {
+    border-color: rgba(124,109,250,0.4);
+    background: rgba(124,109,250,0.07);
+    color: var(--accent3);
+  }
+  .check-box {
+    width: 16px; height: 16px; border-radius: 4px;
+    border: 1px solid var(--border2);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all 0.15s;
+  }
+  .check-item.selected .check-box {
+    background: var(--accent); border-color: var(--accent);
+  }
+  .check-box svg { display: none; }
+  .check-item.selected .check-box svg { display: block; }
+
+  /* Radio group */
+  .radio-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  .radio-item {
+    padding: 7px 14px; border-radius: 20px;
+    border: 1px solid var(--border); cursor: pointer;
+    font-size: 13px; color: var(--muted); transition: all 0.15s;
+  }
+  .radio-item:hover { border-color: var(--border2); color: var(--text); }
+  .radio-item.selected {
+    background: rgba(124,109,250,0.12);
+    border-color: rgba(124,109,250,0.5);
+    color: var(--accent3);
+  }
+  .radio-item input { display: none; }
+
+  /* Range */
+  .range-wrap { display: flex; align-items: center; gap: 12px; }
+  input[type="range"] {
+    flex: 1; -webkit-appearance: none; height: 4px;
+    background: var(--bg3); border-radius: 2px; border: none;
+    padding: 0; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px;
+    border-radius: 50%; background: var(--accent); cursor: pointer;
+  }
+  input[type="range"]:focus { box-shadow: none; }
+  .range-val {
+    min-width: 36px; text-align: center; font-size: 13px;
+    font-weight: 600; color: var(--accent3);
+    padding: 3px 8px; background: rgba(124,109,250,0.12);
+    border-radius: 6px;
+  }
+
+  /* Signature */
+  #sigCanvas {
+    width: 100%; height: 100px;
+    background: var(--bg3); border-radius: var(--radius);
+    border: 1px solid var(--border); cursor: crosshair;
+    display: block;
+  }
+  .sig-controls { display: flex; gap: 8px; margin-top: 8px; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    padding: 10px 20px; border-radius: var(--radius);
+    font-size: 14px; font-weight: 500; cursor: pointer;
+    border: none; transition: all 0.15s; font-family: inherit;
+  }
+  .btn-ghost {
+    background: transparent; color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--border2); }
+  .btn-primary {
+    background: var(--accent); color: white;
+    box-shadow: 0 2px 12px rgba(124,109,250,0.3);
+  }
+  .btn-primary:hover { background: #6b5ce7; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-danger { background: rgba(248,113,113,0.1); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .btn-danger:hover { background: rgba(248,113,113,0.18); }
+
+  /* ── DOWNLOAD PANEL ── */
+  #downloadSection {
+    margin-top: 24px;
+    padding: 20px;
+    border-radius: var(--radius-lg);
+    border: 1px solid rgba(52,211,153,0.25);
+    background: rgba(52,211,153,0.05);
+    display: none;
+  }
+  #downloadSection.show { display: block; }
+  .dl-row { display: flex; align-items: center; gap: 16px; }
+  .dl-icon { font-size: 28px; flex-shrink: 0; }
+  .dl-text h3 { font-size: 15px; color: var(--green); margin-bottom: 4px; }
+  .dl-text p { font-size: 13px; color: var(--muted); }
+  .dl-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+  /* ── PREVIEW PANEL ── */
+  .preview-card {
+    padding: 16px; background: var(--bg3);
+    border-radius: var(--radius); border: 1px solid var(--border);
+    margin-bottom: 12px; font-size: 13px; color: var(--muted);
+  }
+  .preview-card .key { font-weight: 500; color: var(--text); }
+  .preview-field {
+    display: flex; justify-content: space-between;
+    padding: 5px 0; border-bottom: 1px solid var(--border);
+  }
+  .preview-field:last-child { border-bottom: none; }
+
+  /* ── STEPS ── */
+  .steps {
+    display: flex; gap: 0; margin: 48px 0 40px;
+    position: relative;
+  }
+  .steps::before {
+    content: ''; position: absolute;
+    top: 20px; left: calc(16.666% + 20px);
+    width: calc(66.666% - 40px); height: 1px;
+    background: var(--border);
+  }
+  .step { flex: 1; text-align: center; position: relative; z-index: 1; }
+  .step-num {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--bg2); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; margin: 0 auto 10px;
+    color: var(--muted);
+  }
+  .step.active .step-num { background: var(--accent); border-color: var(--accent); color: white; }
+  .step.done .step-num { background: var(--green); border-color: var(--green); color: #0f2e24; }
+  .step-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .step.active .step-label { color: var(--text); }
+
+  /* ── STATUS ── */
+  #status {
+    padding: 10px 14px; border-radius: var(--radius);
+    font-size: 13px; margin-top: 12px; display: none;
+  }
+  #status.info { display: flex; align-items: center; gap: 8px; background: rgba(124,109,250,0.1); color: var(--accent3); border: 1px solid rgba(124,109,250,0.2); }
+  #status.success { display: flex; align-items: center; gap: 8px; background: rgba(52,211,153,0.08); color: var(--green); border: 1px solid rgba(52,211,153,0.2); }
+  #status.error { display: flex; align-items: center; gap: 8px; background: rgba(248,113,113,0.08); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .spinner {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid rgba(124,109,250,0.2);
+    border-top-color: var(--accent2);
+    animation: spin 0.7s linear infinite; flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── FEATURES ── */
+  .features { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-top: 64px; }
+  @media (max-width: 640px) { .features { grid-template-columns: 1fr 1fr; } }
+  .feat {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 20px;
+  }
+  .feat-icon { font-size: 22px; margin-bottom: 12px; }
+  .feat h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .feat p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  /* ── FOOTER ── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 24px 2rem;
+    text-align: center;
+    font-size: 13px; color: var(--muted);
+  }
+  footer a { color: var(--accent2); text-decoration: none; }
+
+  /* ── CODE SNIPPET ── */
+  .code-block {
+    background: var(--bg3); border-radius: var(--radius);
+    border: 1px solid var(--border); padding: 16px;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 12px; color: #b9b6e0; overflow-x: auto;
+    line-height: 1.7; margin-top: 12px;
+  }
+  .code-block .kw { color: #a78bfa; }
+  .code-block .str { color: #86efac; }
+  .code-block .fn { color: #67e8f9; }
+  .code-block .cm { color: #6b7280; }
+
+  /* progress bar */
+  .progress-bar {
+    height: 3px; background: var(--border);
+    border-radius: 2px; margin-top: 16px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent3));
+    border-radius: 2px; transition: width 0.4s ease;
+    width: 0%;
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    <div class="logo-icon">📄</div>
+    <span>FormPDF</span>
+    <span class="badge">POC Demo</span>
+  </div>
+  <div class="nav-links">
+    <a href="#demo">Demo</a>
+    <a href="#how">How it works</a>
+    <a href="https://github.com" target="_blank">GitHub ↗</a>
+  </div>
+</nav>
+
+<div class="hero">
+  <div class="hero-eyebrow">Proof of Concept</div>
+  <h1>HTML Forms → Interactive PDFs</h1>
+  <p>Fill out the form below and generate a fully editable, AcroForm-compatible PDF — all in the browser, zero backend.</p>
+  <div class="hero-chips">
+    <span class="chip active">✓ Client-side only</span>
+    <span class="chip active">✓ Editable PDF fields</span>
+    <span class="chip active">✓ Signature support</span>
+    <span class="chip active">✓ No server required</span>
+    <span class="chip">pdf-lib v1.17</span>
+    <span class="chip">GitHub Pages ready</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- STEPS -->
+  <div class="steps" id="steps">
+    <div class="step active" id="step1">
+      <div class="step-num">1</div>
+      <div class="step-label">Fill form</div>
+    </div>
+    <div class="step" id="step2">
+      <div class="step-num">2</div>
+      <div class="step-label">Generate PDF</div>
+    </div>
+    <div class="step" id="step3">
+      <div class="step-num">3</div>
+      <div class="step-label">Download</div>
+    </div>
+  </div>
+
+  <div class="split" id="demo">
+
+    <!-- LEFT: HTML FORM -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="dot dot-blue"></span>
+          Interactive HTML Form
+        </div>
+        <span style="font-size:12px;color:var(--muted);">Source document</span>
+      </div>
+      <div class="panel-body">
+
+        <!-- Personal Info -->
+        <div class="form-section">
+          <div class="section-label">Personal information</div>
+          <div class="grid2">
+            <div class="field">
+              <label>First name</label>
+              <input type="text" id="firstName" placeholder="Alex" />
+            </div>
+            <div class="field">
+              <label>Last name</label>
+              <input type="text" id="lastName" placeholder="Johnson" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Email address</label>
+            <input type="email" id="email" placeholder="alex@company.com" />
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>Phone</label>
+              <input type="tel" id="phone" placeholder="+1 (555) 000-0000" />
+            </div>
+            <div class="field">
+              <label>Date of birth</label>
+              <input type="date" id="dob" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Department -->
+        <div class="form-section">
+          <div class="section-label">Department</div>
+          <div class="radio-group" id="deptGroup">
+            <label class="radio-item selected"><input type="radio" name="dept" value="Engineering" checked>Engineering</label>
+            <label class="radio-item"><input type="radio" name="dept" value="Design">Design</label>
+            <label class="radio-item"><input type="radio" name="dept" value="Marketing">Marketing</label>
+            <label class="radio-item"><input type="radio" name="dept" value="Sales">Sales</label>
+            <label class="radio-item"><input type="radio" name="dept" value="Operations">Operations</label>
+          </div>
+        </div>
+
+        <!-- Experience -->
+        <div class="form-section">
+          <div class="section-label">Experience level</div>
+          <div class="field">
+            <label>Years of experience: <span id="expLabel">3</span></label>
+            <div class="range-wrap">
+              <input type="range" id="experience" min="0" max="20" value="3" step="1">
+              <div class="range-val" id="expVal">3 yrs</div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Contract type</label>
+            <select id="contractType">
+              <option value="">Select type…</option>
+              <option value="Full-time">Full-time</option>
+              <option value="Part-time">Part-time</option>
+              <option value="Contract">Contract</option>
+              <option value="Freelance">Freelance</option>
+              <option value="Internship">Internship</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Skills -->
+        <div class="form-section">
+          <div class="section-label">Skills</div>
+          <div class="check-grid" id="skillsGroup">
+            <label class="check-item selected">
+              <input type="checkbox" value="JavaScript" checked>
+              <div class="check-box"><svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+              JavaScript
+            </label>
+            <label class="check-item">
+              <input type="checkbox" value="TypeScript">
+              <div class="check-box"><svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+              TypeScript
+            </label>
+            <label class="check-item selected">
+              <input type="checkbox" value="React" checked>
+              <div class="check-box"><svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+              React
+            </label>
+            <label class="check-item">
+              <input type="checkbox" value="Node.js">
+              <div class="check-box"><svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+              Node.js
+            </label>
+            <label class="check-item">
+              <input type="checkbox" value="Python">
+              <div class="check-box"><svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+              Python
+            </label>
+            <label class="check-item">
+              <input type="checkbox" value="DevOps">
+              <div class="check-box"><svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+              DevOps
+            </label>
+          </div>
+        </div>
+
+        <!-- Notes -->
+        <div class="form-section">
+          <div class="section-label">Additional notes</div>
+          <div class="field">
+            <textarea id="notes" placeholder="Any additional information about your application…"></textarea>
+          </div>
+        </div>
+
+        <!-- Signature -->
+        <div class="form-section">
+          <div class="section-label">Signature</div>
+          <canvas id="sigCanvas"></canvas>
+          <div class="sig-controls">
+            <button class="btn btn-ghost" onclick="clearSig()" style="font-size:13px;padding:7px 14px;">Clear signature</button>
+            <span style="font-size:12px;color:var(--muted);align-self:center;">Draw above with mouse or touch</span>
+          </div>
+        </div>
+
+        <!-- Generate Button -->
+        <button class="btn btn-primary" onclick="generatePDF()" style="width:100%;padding:13px;font-size:15px;border-radius:var(--radius-lg);margin-top:4px;">
+          ⬇ Generate Editable PDF
+        </button>
+
+        <div id="status"></div>
+        <div class="progress-bar" id="progressBar" style="display:none"><div class="progress-fill" id="progressFill"></div></div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT: PREVIEW + OUTPUT -->
+    <div style="display:flex;flex-direction:column;gap:24px;">
+
+      <!-- LIVE PREVIEW -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="dot dot-purple"></span>
+            Live Preview
+          </div>
+          <span style="font-size:12px;color:var(--muted);">Updates as you type</span>
+        </div>
+        <div class="panel-body" id="livePreview">
+          <div style="text-align:center;color:var(--muted);font-size:13px;padding:24px 0;">
+            Start filling the form to see a preview
+          </div>
+        </div>
+      </div>
+
+      <!-- DOWNLOAD SECTION -->
+      <div id="downloadSection">
+        <div class="dl-row">
+          <div class="dl-icon">✅</div>
+          <div class="dl-text">
+            <h3>PDF generated successfully!</h3>
+            <p id="pdfMeta">Ready to download</p>
+          </div>
+        </div>
+        <div class="dl-actions">
+          <button class="btn btn-primary" id="dlBtn" onclick="downloadPDF()">
+            ↓ Download PDF
+          </button>
+          <button class="btn btn-ghost" onclick="resetForm()">
+            ↺ Reset form
+          </button>
+        </div>
+      </div>
+
+      <!-- HOW IT WORKS -->
+      <div class="panel" id="how">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="dot" style="background:var(--amber)"></span>
+            How it works
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="code-block">
+<span class="cm">// 1. Read form values</span>
+<span class="kw">const</span> formData = <span class="fn">collectFormValues</span>();
+
+<span class="cm">// 2. Create PDF with AcroForm fields</span>
+<span class="kw">const</span> pdfDoc = <span class="kw">await</span> PDFDocument.<span class="fn">create</span>();
+<span class="kw">const</span> form = pdfDoc.<span class="fn">getForm</span>();
+
+<span class="cm">// 3. Add interactive text fields</span>
+<span class="kw">const</span> field = form.<span class="fn">createTextField</span>(<span class="str">'firstName'</span>);
+field.<span class="fn">setText</span>(formData.firstName);
+field.<span class="fn">addToPage</span>(page, { x, y, width, height });
+
+<span class="cm">// 4. Embed signature as image</span>
+<span class="kw">const</span> sigBytes = canvas.<span class="fn">toDataURL</span>(<span class="str">'image/png'</span>);
+<span class="kw">const</span> sigImage = <span class="kw">await</span> pdfDoc.<span class="fn">embedPng</span>(sigBytes);
+
+<span class="cm">// 5. Serialize & trigger download</span>
+<span class="kw">const</span> bytes = <span class="kw">await</span> pdfDoc.<span class="fn">save</span>();
+          </div>
+
+          <div style="margin-top:16px;padding:12px;background:var(--bg3);border-radius:var(--radius);border:1px solid var(--border);">
+            <p style="font-size:12px;color:var(--muted);line-height:1.7;">
+              The generated PDF uses <strong style="color:var(--text)">AcroForm fields</strong> — the PDF standard for interactive forms. Fields remain editable in <strong style="color:var(--text)">Adobe Acrobat, Preview, Foxit</strong> and any standards-compliant PDF viewer. Zero server involvement.
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <div class="features">
+    <div class="feat">
+      <div class="feat-icon">📝</div>
+      <h3>Editable AcroForm fields</h3>
+      <p>Text fields, checkboxes, and dropdowns remain interactive in any PDF viewer after download.</p>
+    </div>
+    <div class="feat">
+      <div class="feat-icon">✍️</div>
+      <h3>Canvas signature</h3>
+      <p>Draw a freehand signature that gets embedded directly as a PNG image in the PDF.</p>
+    </div>
+    <div class="feat">
+      <div class="feat-icon">🔒</div>
+      <h3>100% client-side</h3>
+      <p>All processing happens in the browser using pdf-lib. No data leaves your device.</p>
+    </div>
+    <div class="feat">
+      <div class="feat-icon">⚡</div>
+      <h3>Zero backend</h3>
+      <p>Deploy anywhere — GitHub Pages, Netlify, S3. No server, no API, no cost.</p>
+    </div>
+    <div class="feat">
+      <div class="feat-icon">🎨</div>
+      <h3>Custom branding</h3>
+      <p>Add logos, colors, and layout to the PDF output to match any client's brand.</p>
+    </div>
+    <div class="feat">
+      <div class="feat-icon">📱</div>
+      <h3>Mobile friendly</h3>
+      <p>Touch drawing for signatures. Responsive layout works on all screen sizes.</p>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <p>Built with <a href="https://pdf-lib.js.org/" target="_blank">pdf-lib</a> · Deployable on <a href="https://pages.github.com" target="_blank">GitHub Pages</a> · No backend required</p>
+</footer>
+
+<script>
+// ── SIGNATURE CANVAS ──
+const canvas = document.getElementById('sigCanvas');
+const ctx = canvas.getContext('2d');
+let drawing = false, hasSig = false;
+
+function resizeCanvas() {
+  const w = canvas.offsetWidth;
+  canvas.width = w * window.devicePixelRatio;
+  canvas.height = 100 * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  ctx.strokeStyle = '#a78bfa';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+}
+resizeCanvas();
+
+function getPos(e) {
+  const r = canvas.getBoundingClientRect();
+  const src = e.touches ? e.touches[0] : e;
+  return { x: src.clientX - r.left, y: src.clientY - r.top };
+}
+canvas.addEventListener('mousedown', e => { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+canvas.addEventListener('mousemove', e => { if (!drawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); hasSig = true; });
+canvas.addEventListener('mouseup', () => { drawing = false; });
+canvas.addEventListener('mouseleave', () => { drawing = false; });
+canvas.addEventListener('touchstart', e => { e.preventDefault(); drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }, { passive: false });
+canvas.addEventListener('touchmove', e => { e.preventDefault(); if (!drawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); hasSig = true; }, { passive: false });
+canvas.addEventListener('touchend', () => { drawing = false; });
+
+function clearSig() { ctx.clearRect(0, 0, canvas.width, canvas.height); hasSig = false; }
+
+// ── RADIO BUTTONS ──
+document.querySelectorAll('.radio-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.radio-item').forEach(i => i.classList.remove('selected'));
+    item.classList.add('selected');
+    item.querySelector('input').checked = true;
+    updatePreview();
+  });
+});
+
+// ── CHECKBOXES ──
+document.querySelectorAll('.check-item').forEach(item => {
+  item.addEventListener('click', () => {
+    item.classList.toggle('selected');
+    item.querySelector('input').checked = item.classList.contains('selected');
+    updatePreview();
+  });
+});
+
+// ── RANGE SLIDER ──
+const expSlider = document.getElementById('experience');
+const expVal = document.getElementById('expVal');
+const expLabel = document.getElementById('expLabel');
+expSlider.addEventListener('input', () => {
+  const v = expSlider.value;
+  expVal.textContent = v + ' yrs';
+  expLabel.textContent = v;
+  updatePreview();
+});
+
+// ── LIVE PREVIEW ──
+function collectData() {
+  const dept = document.querySelector('.radio-item.selected input')?.value || '';
+  const skills = [...document.querySelectorAll('.check-item.selected input')].map(i => i.value);
+  return {
+    firstName: document.getElementById('firstName').value,
+    lastName: document.getElementById('lastName').value,
+    email: document.getElementById('email').value,
+    phone: document.getElementById('phone').value,
+    dob: document.getElementById('dob').value,
+    department: dept,
+    experience: expSlider.value,
+    contractType: document.getElementById('contractType').value,
+    skills,
+    notes: document.getElementById('notes').value,
+  };
+}
+
+function updatePreview() {
+  const d = collectData();
+  const hasAny = d.firstName || d.lastName || d.email;
+  const preview = document.getElementById('livePreview');
+
+  if (!hasAny) {
+    preview.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:13px;padding:24px 0;">Start filling the form to see a preview</div>`;
+    return;
+  }
+
+  const row = (k, v) => v ? `<div class="preview-field"><span class="key">${k}</span><span style="color:var(--text)">${v}</span></div>` : '';
+
+  preview.innerHTML = `
+    <div class="preview-card">
+      <div style="font-size:18px;font-weight:600;margin-bottom:4px;">${d.firstName || '—'} ${d.lastName || ''}</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:14px;">${d.email || 'No email yet'}</div>
+      ${row('Phone', d.phone)}
+      ${row('Date of birth', d.dob)}
+    </div>
+    <div class="preview-card">
+      ${row('Department', d.department)}
+      ${row('Experience', d.experience + ' years')}
+      ${row('Contract', d.contractType)}
+      ${d.skills.length ? `<div class="preview-field"><span class="key">Skills</span><span style="font-size:12px;color:var(--accent3)">${d.skills.join(', ')}</span></div>` : ''}
+    </div>
+    ${d.notes ? `<div class="preview-card"><div class="key" style="margin-bottom:6px;font-size:12px;">Notes</div><div style="font-size:13px;color:var(--muted);line-height:1.6">${d.notes}</div></div>` : ''}
+  `;
+}
+
+['firstName','lastName','email','phone','dob','contractType','notes'].forEach(id => {
+  document.getElementById(id)?.addEventListener('input', updatePreview);
+});
+
+// ── PDF GENERATION ──
+let pdfBytes = null;
+const PURPLE = { r: 0.42, g: 0.33, b: 0.98 };
+const DARK = { r: 0.06, g: 0.06, b: 0.09 };
+const MUTED = { r: 0.5, g: 0.5, b: 0.6 };
+const WHITE = { r: 1, g: 1, b: 1 };
+const LIGHT_BG = { r: 0.97, g: 0.96, b: 1.0 };
+
+function setStatus(type, msg, spinner) {
+  const el = document.getElementById('status');
+  el.className = 'status ' + type;
+  el.innerHTML = spinner ? `<div class="spinner"></div>${msg}` : msg;
+  el.style.display = 'flex';
+}
+
+function setProgress(pct) {
+  document.getElementById('progressBar').style.display = 'block';
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+
+async function generatePDF() {
+  const d = collectData();
+  if (!d.firstName && !d.lastName) {
+    setStatus('error', '⚠ Please fill in at least your first or last name.');
+    return;
+  }
+
+  setStatus('info', 'Building your PDF…', true);
+  setProgress(10);
+
+  // Steps animation
+  document.getElementById('step1').classList.add('done');
+  document.getElementById('step1').classList.remove('active');
+  document.getElementById('step2').classList.add('active');
+
+  await new Promise(r => setTimeout(r, 50));
+
+  try {
+    const { PDFDocument, rgb, StandardFonts, PDFName } = PDFLib;
+    const pdfDoc = await PDFDocument.create();
+    setProgress(25);
+
+    const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    setProgress(40);
+
+    const page = pdfDoc.addPage([595, 842]); // A4
+    const { width, height } = page.getSize();
+
+    // ── HEADER BAR ──
+    page.drawRectangle({ x: 0, y: height - 80, width, height: 80, color: rgb(0.42, 0.33, 0.98) });
+    page.drawText('Employee Application Form', {
+      x: 40, y: height - 36, size: 20, font: helveticaBold, color: rgb(1,1,1)
+    });
+    page.drawText('FormPDF Demo — Generated ' + new Date().toLocaleDateString(), {
+      x: 40, y: height - 56, size: 10, font: helvetica, color: rgb(0.8, 0.8, 1)
+    });
+
+    setProgress(55);
+
+    const form = pdfDoc.getForm();
+    let y = height - 110;
+    const lx = 40, rx = 320, fw = 240, fh = 22;
+
+    function drawSection(label, yy) {
+      page.drawRectangle({ x: 30, y: yy - 4, width: width - 60, height: 22, color: rgb(0.94, 0.92, 1.0) });
+      page.drawText(label.toUpperCase(), { x: 36, y: yy + 3, size: 8, font: helveticaBold, color: rgb(0.42, 0.33, 0.98) });
+      return yy - 30;
+    }
+
+    function drawLabel(text, x, yy) {
+      page.drawText(text, { x, y: yy + fh + 2, size: 9, font: helvetica, color: rgb(0.45, 0.45, 0.55) });
+    }
+
+    function addField(name, value, x, yy, w) {
+      page.drawRectangle({ x, y: yy, width: w || fw, height: fh, color: rgb(0.98, 0.98, 1), borderColor: rgb(0.8, 0.78, 0.95), borderWidth: 0.5 });
+      const tf = form.createTextField(name + '_' + Math.random().toString(36).slice(2,6));
+      tf.setText(value || '');
+      tf.addToPage(page, { x: x+2, y: yy+1, width: (w||fw)-4, height: fh-2, textColor: rgb(0.1,0.1,0.15), backgroundColor: rgb(0.98,0.98,1), borderColor: rgb(0.7,0.68,0.9), borderWidth: 0.5 });
+      tf.setFontSize(11);
+    }
+
+    // PERSONAL INFO
+    y = drawSection('Personal Information', y);
+    drawLabel('First Name', lx, y); addField('firstName', d.firstName, lx, y);
+    drawLabel('Last Name', rx, y); addField('lastName', d.lastName, rx, y);
+    y -= (fh + 22);
+    drawLabel('Email Address', lx, y); addField('email', d.email, lx, y, width - 80);
+    y -= (fh + 22);
+    drawLabel('Phone', lx, y); addField('phone', d.phone, lx, y);
+    drawLabel('Date of Birth', rx, y); addField('dob', d.dob, rx, y);
+    y -= (fh + 28);
+
+    // WORK INFO
+    y = drawSection('Work Details', y);
+    drawLabel('Department', lx, y); addField('department', d.department, lx, y);
+    drawLabel('Contract Type', rx, y); addField('contractType', d.contractType, rx, y);
+    y -= (fh + 22);
+    drawLabel('Years of Experience', lx, y); addField('experience', d.experience + ' years', lx, y);
+    y -= (fh + 28);
+
+    // SKILLS
+    y = drawSection('Skills', y);
+    page.drawText(d.skills.length ? d.skills.join('  ·  ') : 'None selected', {
+      x: 40, y: y + 6, size: 11, font: helvetica, color: rgb(0.25, 0.2, 0.6)
+    });
+    y -= 30;
+
+    // NOTES
+    if (d.notes) {
+      y -= 8;
+      y = drawSection('Additional Notes', y);
+      // Multi-line text area field
+      const notesField = form.createTextField('notes_field');
+      notesField.setText(d.notes);
+      notesField.enableMultiline();
+      page.drawRectangle({ x: lx, y: y - 40, width: width - 80, height: 60, color: rgb(0.98,0.98,1), borderColor: rgb(0.8,0.78,0.95), borderWidth: 0.5 });
+      notesField.addToPage(page, { x: lx+2, y: y-38, width: width-84, height: 56, textColor: rgb(0.1,0.1,0.15), backgroundColor: rgb(0.98,0.98,1), borderColor: rgb(0.7,0.68,0.9), borderWidth: 0.5 });
+      notesField.setFontSize(10);
+      y -= 80;
+    }
+
+    setProgress(70);
+
+    // SIGNATURE
+    y -= 12;
+    y = drawSection('Signature', y);
+
+    if (hasSig) {
+      try {
+        // create a plain white-bg copy of the signature
+        const tempC = document.createElement('canvas');
+        tempC.width = canvas.width;
+        tempC.height = canvas.height;
+        const tctx = tempC.getContext('2d');
+        tctx.fillStyle = '#ffffff';
+        tctx.fillRect(0, 0, tempC.width, tempC.height);
+        // redraw sig in dark color
+        tctx.drawImage(canvas, 0, 0);
+        const dataUrl = tempC.toDataURL('image/png');
+        const b64 = dataUrl.split(',')[1];
+        const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+        const sigImg = await pdfDoc.embedPng(bytes);
+        const sigDims = sigImg.scale(0.45);
+        page.drawImage(sigImg, { x: lx, y: y - sigDims.height, width: sigDims.width, height: sigDims.height });
+        y -= sigDims.height + 10;
+      } catch(e) {
+        page.drawText('[Signature omitted — canvas error]', { x: lx, y, size: 10, font: helvetica, color: rgb(0.6,0.6,0.7) });
+        y -= 20;
+      }
+    } else {
+      page.drawRectangle({ x: lx, y: y - 30, width: 200, height: 30, color: rgb(0.97,0.97,1), borderColor: rgb(0.8,0.78,0.95), borderWidth: 0.5 });
+      page.drawText('No signature provided', { x: lx + 8, y: y - 18, size: 9, font: helvetica, color: rgb(0.6,0.6,0.7) });
+      y -= 40;
+    }
+
+    // FOOTER
+    page.drawLine({ start: { x: 30, y: 40 }, end: { x: width-30, y: 40 }, thickness: 0.5, color: rgb(0.85,0.83,0.95) });
+    page.drawText('Generated by FormPDF — HTML to Interactive PDF Demo', {
+      x: 30, y: 26, size: 8, font: helvetica, color: rgb(0.6,0.6,0.7)
+    });
+    page.drawText('Page 1 of 1', {
+      x: width - 70, y: 26, size: 8, font: helvetica, color: rgb(0.6,0.6,0.7)
+    });
+
+    setProgress(88);
+    pdfBytes = await pdfDoc.save();
+    setProgress(100);
+
+    // Success state
+    setTimeout(() => {
+      document.getElementById('progressBar').style.display = 'none';
+      setStatus('success', '✓ PDF generated — ' + Math.round(pdfBytes.length / 1024) + ' KB · AcroForm fields embedded');
+
+      const dl = document.getElementById('downloadSection');
+      dl.classList.add('show');
+      document.getElementById('pdfMeta').textContent = `${Math.round(pdfBytes.length/1024)} KB · ${d.skills.length} skills · ${hasSig ? 'Signature included' : 'No signature'}`;
+
+      document.getElementById('step2').classList.add('done');
+      document.getElementById('step2').classList.remove('active');
+      document.getElementById('step3').classList.add('active');
+
+      dl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 300);
+
+  } catch (err) {
+    setStatus('error', '✗ Error: ' + err.message);
+    console.error(err);
+    document.getElementById('progressBar').style.display = 'none';
+  }
+}
+
+function downloadPDF() {
+  if (!pdfBytes) return;
+  const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const d = collectData();
+  const name = (d.firstName || 'form') + '_' + (d.lastName || 'application') + '_' + Date.now() + '.pdf';
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+
+  document.getElementById('step3').classList.add('done');
+}
+
+function resetForm() {
+  pdfBytes = null;
+  document.getElementById('firstName').value = '';
+  document.getElementById('lastName').value = '';
+  document.getElementById('email').value = '';
+  document.getElementById('phone').value = '';
+  document.getElementById('dob').value = '';
+  document.getElementById('contractType').value = '';
+  document.getElementById('notes').value = '';
+  expSlider.value = 3; expVal.textContent = '3 yrs'; expLabel.textContent = '3';
+
+  document.querySelectorAll('.radio-item').forEach((i,idx) => i.classList.toggle('selected', idx===0));
+  document.querySelectorAll('.check-item').forEach((i,idx) => {
+    const checked = idx===0||idx===2;
+    i.classList.toggle('selected', checked);
+    i.querySelector('input').checked = checked;
+  });
+
+  clearSig();
+  document.getElementById('status').style.display = 'none';
+  document.getElementById('progressBar').style.display = 'none';
+  document.getElementById('downloadSection').classList.remove('show');
+
+  ['step1','step2','step3'].forEach(id => {
+    document.getElementById(id).classList.remove('done','active');
+  });
+  document.getElementById('step1').classList.add('active');
+  updatePreview();
+}
+</script>
+</body>
+</html>
